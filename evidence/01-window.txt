@@ -1,0 +1,48 @@
+弹窗窗口属性
+================================================================
+来源：命中时刻 dumpsys window 原始输出（节选）
+设备：BRE-AL80 / HarmonyOS 4.2.0.208 / Android 12
+时间：2026-12-06 11:16:30.888 +08:00
+原始文件：hits/20261206-111629-sec/window_hit.txt  第 1–11 行
+
+要点：
+  ty=BASE_APPLICATION  → 这是应用自己的 Activity 窗口，不是悬浮窗
+  appop=NONE           → 不受任何 appop 级开关约束
+  fl=... SECURE        → FLAG_SECURE：禁止截屏/录屏
+  mOwnerUid=10259      → 属于快手
+  816x1800 全屏        → 覆盖整个可显示区域
+
+----------------------------------------------------------------
+  Window #12 Window{2e76b94 u0 com.smile.gifmaker/com.yxcorp.gifshow.v2.container.GoActivity}:
+    mDisplayId=0 rootTaskId=6766 mWinId=0
+ mSession=Session{6bef576 11016:u0a10259} mClient=android.os.BinderProxy@779f3e7
+    mOwnerUid=10259 showForAllUsers=false package=com.smile.gifmaker appop=NONE
+    mAttrs={(0,0)(fillxfill) sim={adjust=pan forwardNavigation} ty=BASE_APPLICATION
+      hwFlags=#0 hwExtFlags=#0 ohWindowId=0 isEmuiStyle=0
+      statusBarColor=#0 navigationBarColor=#0 fmt=TRANSPARENT wanim=0x7f1200da
+      fl=LAYOUT_IN_SCREEN SECURE LAYOUT_INSET_DECOR SPLIT_TOUCH HARDWARE_ACCELERATED DRAWS_SYSTEM_BAR_BACKGROUNDS
+      pfl=NO_MOVE_ANIMATION FORCE_DRAW_STATUS_BAR_BACKGROUND USE_BLAST FIT_INSETS_CONTROLLED
+      vsysui=LAYOUT_STABLE LAYOUT_FULLSCREEN
+      bhv=DEFAULT
+      fitSides=}
+    Requested w=816 h=1800 mLayoutSeq=44701
+    mBaseLayer=21000 mSubLayer=0    mToken=ActivityRecord{b8cfc9c u0 com.smile.gifmaker/...GoActivity t6766}
+    mActivityRecord=ActivityRecord{b8cfc9c u0 com.smile.gifmaker/...GoActivity t6766}
+----------------------------------------------------------------
+
+同一次命中，窗口在屏幕上的实际状态：
+
+  mHasSurface=true   isReadyForDisplay()=true
+  isOnScreen=true    isVisible=true    canReceiveKeys=true
+  mDrawState=HAS_DRAWN
+  Surface: shown=true layer=0 alpha=1.0
+
+即：这个窗口是**真的显示在用户眼前**的，不是离屏预加载。
+它抢到了焦点（canReceiveKeys=true），用户必须先处理它才能继续用手机。
+
+----------------------------------------------------------------
+附：同一时刻焦点状态
+  mCurrentFocus=Window{2e76b94 u0 com.smile.gifmaker/...GoActivity}
+  mFocusedApp=ActivityRecord{b8cfc9c u0 com.smile.gifmaker/...GoActivity t6766}
+
+也即：**用户在 11:16 之前使用的应用被这个窗口完全顶掉了。**

@@ -1,0 +1,49 @@
+系统事件流（原始行）
+================================================================
+来源：logcat -b events 环形缓冲，原样摘录，未改写
+时间：2026-12-06 11:16:24 – 11:19:35 +08:00
+原始文件：events_ring.log / logcat_all.txt
+字段格式：`am_proc_start: [userId, pid, uid, processName, reason, component]`
+          `wm_create_activity: [user, hash, taskId, component, intent, ..., flags, callingUid, type]`
+
+----------------------------------------------------------------
+# 进程出生：不是广播、不是推送、不是充电，是「有人要绑这个 Service」
+12-06 11:16:24.859 24333 26658 I am_uid_running: 10259
+12-06 11:16:24.879 24333 24468 I am_proc_start: [0,11016,10259,com.smile.gifmaker:push_v3,service,{com.smile.gifmaker/com.yxcorp.gifshow.location.HwLocationService}]
+12-06 11:16:24.906 24333 26579 I am_proc_bound: [0,11016,com.smile.gifmaker:push_v3]
+12-06 11:16:24.920 24333 26579 I am_uid_active: 10259
+12-06 11:16:24.921 24333 26579 I am_create_service: [0,245646442,.HwLocationService,10259,11016]
+
+# 快手先尝试悬浮窗（appops 侧被拒，见 03-appops.txt）
+12-06 11:16:27.714 24333 24923 I am_create_service: [0,229576201,.ServiceStarterShellService,10259,11016]
+
+# 弹窗：两次 startActivity，调用方都是快手自己
+12-06 11:16:28.404 24333 26579 I wm_create_activity: [0,209875134,6765,com.smile.gifmaker/com.kwai.media.android.lib.shell.core.display.trampoline.DisplayTrampolineActivity,NULL,NULL,kwai://gotham/path?status=0,276824064,10259,startActivityAsUser]
+12-06 11:16:28.493 24333 26659 I wm_create_activity: [0,193789084,6766,com.smile.gifmaker/com.yxcorp.gifshow.v2.container.GoActivity,NULL,NULL,NULL,276824064,10259,PendingIntentRecord]
+12-06 11:16:28.529 24333 24783 I wm_new_intent: [0,193789084,6766,com.smile.gifmaker/com.yxcorp.gifshow.v2.container.GoActivity,NULL,NULL,NULL,276824064,10259,startActivityAsUser]
+
+# 这之后才发生的事
+12-06 11:16:28.904 24333 24867 I battery_status: [2,2,1,2,Li-poly]          # 开始充电（晚 0.5 s）
+12-06 11:16:29.633 24333 24468 I am_proc_start: [0,11430,1000,com.android.settings.deviceinfo.UsbReceiver,broadcast,{com.android.settings/com.android.settings.deviceinfo.UsbReceiver}]
+12-06 11:16:32.710 24333 24571 I wm_new_intent: [0,193789084,6766,com.smile.gifmaker/com.yxcorp.gifshow.v2.container.GoActivity,NULL,NULL,NULL,276824064,1000,PendingIntentRecord]
+
+# 电池状态反复（11:17:09 掉回放电，11:17:12 又充上）
+12-06 11:17:09.235 24333 24867 I battery_status: [3,2,1,0,Li-poly]
+12-06 11:17:12.530 24333 24867 I battery_status: [2,2,1,2,Li-poly]
+
+# 进程死亡，排队的广播全被丢弃
+12-06 11:19:34.987 24333 26659 I HwBroadcastQueue: process 11016 has died, drop BroadcastRecord{eda6b5 u-1 android.intent.action.SCREEN_OFF}
+12-06 11:19:34.987 24333 26659 I HwBroadcastQueue: process 11016 has died, drop BroadcastRecord{2f9514a u-1 android.intent.action.SCREEN_OFF}
+12-06 11:19:34.988 24333 26659 I HwBroadcastQueue: process 11016 has died, drop BroadcastRecord{42858bb u-1 android.intent.action.ACTION_POWER_DISCONNECTED}
+12-06 11:19:34.988 24333 26659 I HwBroadcastQueue: process 11016 has died, drop BroadcastRecord{bd8f1d8 u-1 android.intent.action.ACTION_POWER_CONNECTED}
+12-06 11:19:34.989 24333 26659 I HwBroadcastQueue: process 11016 has died, drop BroadcastRecord{a1ef931 u-1 android.intent.action.BATTERY_CHANGED}
+----------------------------------------------------------------
+
+数值解释
+  pid 24333 = system_server
+  11016     = 快手进程（uid 10259）
+  276824064 = 0x10800000 = FLAG_ACTIVITY_NEW_TASK | 0x00800000
+  u0a10259  = 用户 0、应用 10259
+
+「11:06–11:16:28 之间没有任何 battery_status 行」这一点同样重要：
+它说明手机在弹窗之前一直处于放电状态，弹窗与充电无关。

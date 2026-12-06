@@ -1,0 +1,92 @@
+华为侧的围栏 / 场景曝光配置
+================================================================
+来源：/data/user_de/0/com.huawei.hwid/shared_prefs/（HMS Core 的私有配置，root 读出）
+原始文件：hwprefs/hwprefs_fence/com.huawei.hms.common_fence.xml
+          hwprefs/hwprefs_fence/noticeFence.xml
+          hwprefs/hwprefs_fence/hiad_first_waked_apps.xml
+          hwprefs/hwprefs_fence/HiAdKit_Brain_kitConfig.xml
+
+说明：这些是「谁在什么场景下要被拉起来」的配置表。
+以下为原文件内容（JSON 转义已还原），未增删字段。已隐去与本议题无关的城市码。
+
+一、common_fence：谁登记了「到某地提醒我」
+================================================================
+文件 com.huawei.hms.common_fence.xml，键名格式 location_notify_settings_<包名>_geofence。
+快手的条目：
+
+  {
+    "callingPackage": "com.smile.gifmaker",
+    "notifyType": "geofence",
+    "notifyTime": 0,
+    "notifyEnable": 0,
+    "mtLabels": "[{
+        \"endTime\": 1796572799000,
+        \"extraData\": \"\",
+        \"tagId\": \"huawei_poi_test_5\",
+        \"tagName\": \"huawei_poi_test_5\",
+        \"tagVersion\": \"1\"
+      }]",
+    "notifyUseless": 0,
+    "uselessStamp": 0,
+    "settingTime": 0,
+    "notifySwitch": 0
+  }
+
+endTime 1796572799000 ms = 2026-12-06 23:59:59 —— 即**当天有效**的标签。
+
+同一文件里还有另外 10 个应用登记着同类条目（抖音、京东、闲鱼、小红书、番茄小说、
+拼多多、淘宝、QQ音乐、易班、智慧树），标签各不相同。
+快手这条的 `extraData` 是空的（其它应用常见 "local"），说明不是本地自建，
+是外部下发的一条。
+
+二、noticeFence：场景 → 应用 的对照表
+================================================================
+文件 noticeFence.xml，字段 eventRules，共 371 条。开头几条原样：
+
+  {"pk":"com.ss.android.ugc.aweme",        "tp":"7001"}
+  {"pk":"com.smile.gifmaker",              "tp":"7002"}
+  {"pk":"com.xunmeng.pinduoduo",           "tp":"7003"}
+  {"pk":"com.ss.android.ugc.aweme.lite",   "tp":"7004"}
+  {"pk":"com.eg.android.alipaygphone",     "tp":"7005"}
+  {"pk":"com.kuaishou.nebula",             "tp":"7006"}
+  {"pk":"com.taobao.taobao",               "tp":"7007"}
+  {"pk":"com.phoenix.read",                "tp":"7008"}
+  ...
+
+同一份配置里还有：
+  "hourTime": "09:00-23:50"        —— 允许推送的时段
+  "exposureTimeout": 300000        —— 曝光超时
+  "cardLimitDay": 7                —— 每日上限
+  "waitExposureInfo": 当前排着 1 条**小红书**的曝光（说明这个队列机制确实在跑）
+  "wifiPoiGate": 1, "wifiScanInterval": 10000
+                                   —— 靠 WiFi 扫街判 POI
+
+三、HiAdKit_Brain_kitConfig：拉活白名单
+================================================================
+  "enableBrain": 1, "locClctSwitch": 1, "clctWifi": 1
+  "firstWakeAppList": [ "com.xunmeng.pinduoduo", "com.Qunar", "com.eg.android.AlipayGphone",
+                        "com.sankuai.meituan", "com.jingdong.app.mall", "com.baidu.haokan",
+                        "com.taobao.taobao", "com.baidu.searchbox", "com.smile.gifmaker",
+                        "com.kuaishou.nebula", ... 共 24 个 ]
+  "redirectionAppList": 同一批包（含 com.smile.gifmaker）
+
+四、hiad_first_waked_apps：系统自己的「拉活台账」
+================================================================
+  <long name="com.ss.android.ugc.aweme" value="1796530687089" />   11:18:07
+  <long name="com.smile.gifmaker"       value="1796526989506" />   11:16:29  ← 本次事件
+  <long name="com.xunmeng.pinduoduo"    value="1796528031766" />   11:33:51
+  ...
+  （共 8 个包）
+
+五、这批数据说明了什么、没说明什么
+================================================================
+说明：
+  · 华为的系统里存在一套「判定场景 → 从名单里选应用 → 把它唤醒」的机制；
+  · 快手在这份名单上的编号是 7002，与抖音、拼多多、支付宝并列；
+  · 快手被登记了一个 POI 标签，且当天有效；
+  · 系统自己记账「11:16:29 首次唤醒快手」。
+
+没说明：
+  · 这份名单是按什么规则、什么频次下发的；
+  · 名单里的应用与投放费用之间是什么关系（本机看不到任何合同或结算数据）；
+  · 11:16:24 那一下的具体触发条件（HMS 不落这条日志，notifyTime 全为 0）。

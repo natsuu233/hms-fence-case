@@ -1,0 +1,51 @@
+权限状态
+================================================================
+来源：dumpsys package com.smile.gifmaker（11:16 现场快照）
+      dumpsys package androidhwext（权限定义）
+原始文件：pkg_smile_now.txt、package_hitpkg.txt
+
+一、快手持有华为私有的「后台弹窗」权限
+----------------------------------------------------------------
+install permissions 段：
+      com.huawei.permission.POPUP_BACKGROUND_WINDOW: granted=true
+
+权限定义（androidhwext 提供）：
+    Permission [com.huawei.permission.POPUP_BACKGROUND_WINDOW]:
+        sourcePackage=androidhwext  uid=1000  prot=normal
+
+`pm list permissions -f` 里它的中文 label 就是「后台弹窗」。
+
+要点：
+  prot=normal → 安装即授予，用户从来没有「同意」过它
+  本机 62 个应用持有它（含微信、抖音、淘宝、讯飞输入法等），不是给某一家开的后门
+  `pm revoke` 无效，直接抛：
+      SecurityException: Permission ... is not a changeable permission type
+  → 只有华为自己的设置页能关它
+
+二、快手确实没有定位权限
+----------------------------------------------------------------
+runtime permissions 段：
+      android.permission.ACCESS_FINE_LOCATION: granted=false,
+          flags=[ USER_SET|USER_FIXED|USER_SENSITIVE_WHEN_GRANTED|USER_SENSITIVE_WHEN_DENIED]
+      android.permission.ACCESS_COARSE_LOCATION: granted=false,
+          flags=[ USER_SET|USER_FIXED|...]
+
+`USER_FIXED` = 用户明确拒绝过且系统不再追问。
+也就是说：**快手没有办法自己判断「你在哪」**。位置判定这件事只能发生在系统侧。
+
+三、悬浮窗与通知权限同样是关的
+----------------------------------------------------------------
+      android.permission.SYSTEM_ALERT_WINDOW: granted=false     （appops: ignore）
+      android.permission.POST_NOTIFICATIONS: granted=false      （appops: ignore）
+
+四、它持有的另一项华为私有权限
+----------------------------------------------------------------
+      com.huawei.permission.MOTION_SENSORS: granted=true
+
+（摇一摇广告用。本文不对它的用途下结论，仅记录状态。）
+
+----------------------------------------------------------------
+问题就出在这里：
+「后台弹窗」这道私有权限是 normal、装即授予、撤不掉；
+而用户在设置页关掉的那个开关，走的是另一套（见 07-switch-ab.md）。
+两套状态之间没有强绑定，这正是后面所有事情的前提。

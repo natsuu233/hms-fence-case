@@ -1,0 +1,63 @@
+现场 appops（弹窗时刻）
+================================================================
+来源：弹窗命中现场 `dumpsys appops` 中 com.smile.gifmaker 段
+时间：2026-12-06 11:16:30 前后（rejectTime 为相对抓取时刻的偏移）
+原始文件：hits/20261206-111629-sec/appops_hitpkg.txt
+
+----------------------------------------------------------------
+Uid mode: COARSE_LOCATION: ignore
+FINE_LOCATION: ignore
+READ_CONTACTS: ignore
+WRITE_CALENDAR: ignore
+CAMERA: foreground
+RECORD_AUDIO: ignore
+BLUETOOTH_SCAN: ignore
+ACTIVITY_RECOGNITION: ignore
+LEGACY_STORAGE: ignore
+ACCESS_MEDIA_LOCATION: ignore
+BLUETOOTH_CONNECT: ignore
+BLUETOOTH_ADVERTISE: ignore
+VIBRATE: allow; time=+1s937ms ago (running)
+POST_NOTIFICATION: ignore
+SYSTEM_ALERT_WINDOW: ignore; rejectTime=+2s781ms ago
+CAMERA: allow; time=+29d22h55m35s873ms ago; duration=+1s156ms
+READ_CLIPBOARD: allow; time=+1d1h4m51s175ms ago
+TAKE_AUDIO_FOCUS: allow; time=+2s911ms ago
+AUDIO_MEDIA_VOLUME: allow; time=+28d23h36m52s658ms ago
+WAKE_LOCK: allow; time=+2s124ms ago (running)
+GET_USAGE_STATS: default; rejectTime=+1d1h4m46s430ms ago
+MOCK_LOCATION: deny; rejectTime=+1d1h4m45s885ms ago
+READ_EXTERNAL_STORAGE: allow; time=+1d1h4m33s753ms ago
+WRITE_EXTERNAL_STORAGE: allow; time=+1d1h4m41s145ms ago
+BLUETOOTH_SCAN: allow; time=+44d3h22m33s170ms ago
+READ_MEDIA_AUDIO: allow; time=+1d1h4m39s337ms ago
+WRITE_MEDIA_AUDIO: deny; rejectTime=+1d1h4m39s336ms ago
+READ_MEDIA_VIDEO: allow; time=+1d1h4m39s337ms ago
+WRITE_MEDIA_VIDEO: deny; rejectTime=+1d1h4m39s311ms ago
+READ_MEDIA_IMAGES: allow; time=+1d1h4m35s11ms ago
+WRITE_MEDIA_IMAGES: deny; rejectTime=+1d1h4m39s311ms ago
+MANAGE_EXTERNAL_STORAGE: default; rejectTime=+1d1h4m35s12ms ago
+NO_ISOLATED_STORAGE: deny; rejectTime=+1d1h4m35s11ms ago
+BLUETOOTH_CONNECT: allow; time=+10d22h17m7s597ms ago
+----------------------------------------------------------------
+
+怎么读这几行：
+
+1. `SYSTEM_ALERT_WINDOW: ignore; rejectTime=+2s781ms`
+   = 抓取前 2.781 秒（即 11:16:27.78），快手尝试使用悬浮窗，**被系统拒绝**。
+   0.6 秒后它改成了 Activity（见 02-events.txt 的 28.404）。
+   → 悬浮窗管控生效了，它只是换了一条不受管控的路。
+
+2. `VIBRATE: allow; +1s937ms` / `WAKE_LOCK: allow; +2s124ms` / `TAKE_AUDIO_FOCUS: allow; +2s911ms`
+   = 同一秒内它在震动、持锁、抢音频焦点。这几个动作与「弹出一个全屏广告」吻合。
+
+3. `FINE_LOCATION: ignore` / `COARSE_LOCATION: ignore`（Uid mode 段）
+   = 快手连定位都是被禁的。所以「它自己判断你到了某个地方」在能力上不成立，
+   位置判定只能由系统侧完成。
+
+4. `MOCK_LOCATION: deny; rejectTime=+1d1h4m45s885ms`
+   = 大约一天前（12-05 10:11 前后），快手尝试申请模拟位置权限，被拒。
+   同一秒附近它还尝试过 `GET_USAGE_STATS`（使用情况访问），也被拒。
+
+补充：本次弹窗窗口的 `appop=NONE`（见 01-window.txt）。
+即上面这一整张表，**没有一条能管到这个窗口**——它压根不是 op 管辖的对象。

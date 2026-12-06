@@ -1,0 +1,69 @@
+「谁把快手的进程叫醒的」——绑定方的直接证据
+================================================================
+来源：dumpsys activity processes（11:16 现场）
+原始文件：hit-111629/processes.txt 第 3521–3570 行
+
+----------------------------------------------------------------
+  *APP* UID 10100 ProcessRecord{b2156c8 30285:com.huawei.hwid.core/u0a100}
+    user #0 uid=10100 gids={3003, 3007, 50100, 20100, 9997}
+    class=com.huawei.hms.app.CoreApplication
+    ...
+      - ConnectionRecord{ad074e3 u0 CR com.smile.gifmaker/com.yxcorp.gifshow.location.HwLocationService:@e0d2512}
+----------------------------------------------------------------
+
+这一行是整个调查的转折点：
+  HMS Core 的进程（uid 10100，pid 30285）里，挂着一条对**快手**服务的绑定连接。
+  被绑的服务是 `com.smile.gifmaker/com.yxcorp.gifshow.location.HwLocationService`。
+  `CR` = 该连接成立（connected）。
+
+对照：快手的进程 11016 是在 11:16:24.879 出生的，而这条连接挂在 11:16:30 抓的进程表里，
+      `am_destroy_service` 出现在 11:16:44.866（20 秒后）。
+      → 一次性的「投递完就放」动作，不是常驻保活。
+
+二、这个 Service 是什么
+----------------------------------------------------------------
+来源：dumpsys package com.smile.gifmaker → Service Resolver Table
+
+  Service Resolver Table:
+    Non-Data Actions:
+        com.huawei.hms.location.action.common.geofence:
+          c88a9a9 com.smile.gifmaker/com.yxcorp.gifshow.location.HwLocationService filter b97eb2e
+            permission com.huawei.hms.location.permission.PENDINGINTENT
+            Action: "com.huawei.hms.location.action.common.geofence"
+
+关键在 `permission com.huawei.hms.location.permission.PENDINGINTENT`：
+这个 action 的调用方必须持有该权限。而它是 **signature|privileged** 级别，
+只有华为自己的系统组件（这里是 com.huawei.hwid）才拿得到。
+
+三、我试过伪造这个投递，两次都被挡住
+----------------------------------------------------------------
+（目的是让弹窗能随时复现，方便验证。失败了，如实记录。）
+
+  1) 用 shell 身份起这个 Service：
+     Error: Requires permission com.huawei.hms.location.permission.PENDINGINTENT
+     → 签名级权限挡住
+
+  2) 用 root（uid 0）：
+     W ActivityManager: Background start not allowed: service Intent{...}
+       ... from pid=1984 uid=0 pkg=com.android.shell startFg?=false
+       bgLaunch=true forcedStandby=true
+     → 系统级「后台起服务」门禁挡住
+
+  3) 改打上游（HMS 自己的 FenceService，系统应用不受限）：
+     起得来，但空 extras 不投递，快手进程没被拉起。
+
+结论：这条通道对普通应用和 root 都是关着的，只有 HMS 自己能走。
+所以 11:16 那次投递不可能是快手自己伪造的。
+
+四、HMS 自己的台账也对得上
+----------------------------------------------------------------
+来源：/data/user_de/0/com.huawei.hwid/shared_prefs/hiad_first_waked_apps.xml
+
+    <long name="com.smile.gifmaker" value="1796526989506" />
+    → 1796526989506 ms = 2026-12-06 11:16:29.506
+
+这份文件叫「首唤醒」台账，记录的是「系统这一轮把哪些应用拉起来过」。
+时间与 logcat 里 24.879 起进程、28.493 起 Activity 同属一次事件。
+
+另：同一目录 activeForeground.xml 记快手 11:16:28.424 进前台、11:16:29.008 退后台。
+即这个「前台」只存在了 0.58 秒——刚好够弹出那个窗口。
